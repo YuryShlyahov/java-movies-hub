@@ -1,8 +1,11 @@
 package ru.practicum.moviehub.http;
 
+import com.google.gson.Gson;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import ru.practicum.moviehub.model.Movie;
 import ru.practicum.moviehub.store.MoviesStore;
 
 import java.net.URI;
@@ -19,15 +22,22 @@ public class MoviesApiTest {
     private static final String BASE = "http://localhost:8080";
     private static MoviesServer server;
     private static HttpClient client;
+    private static MoviesStore moviesStore;
 
     @BeforeAll
     static void beforeAll() {
-        server = new MoviesServer(new MoviesStore(), 8080);
+        moviesStore = new MoviesStore();
+        server = new MoviesServer(moviesStore, 8080);
         server.start();
 
         client = HttpClient.newBuilder()
                 .connectTimeout(Duration.ofSeconds(2))
                 .build();
+    }
+
+    @BeforeEach
+    void beforeEach() {
+        moviesStore.clear();
     }
 
     @AfterAll
@@ -56,5 +66,37 @@ public class MoviesApiTest {
         String body = resp.body().trim();
         assertTrue(body.startsWith("[") && body.endsWith("]"),
                 "Ожидается JSON-массив");
+    }
+
+    @Test
+    void postMovies_whenValid_returnsCreated() throws Exception {
+
+        String json = "{\"title\":\"Интерстеллар\",\"year\":2014}";
+
+        Gson gson = new Gson();
+        Movie movie = new Movie(1, "Интерстеллар", 2014);
+        HttpRequest req = HttpRequest.newBuilder()
+                .uri(URI.create(BASE + "/movies"))
+                .POST(HttpRequest.BodyPublishers.ofString(json))
+                .header("Content-Type", "application/json; charset=UTF-8")
+                .timeout(Duration.ofSeconds(2))
+                .build();
+
+        HttpResponse<String> resp =
+                client.send(req, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+
+        assertEquals(201, resp.statusCode(), "POST /movies должен вернуть 201");
+
+        String contentTypeHeaderValue =
+                resp.headers().firstValue("Content-Type").orElse("");
+
+        assertEquals("application/json; charset=UTF-8", contentTypeHeaderValue,
+                "Content-Type должен содержать формат данных и кодировку");
+
+        String body = resp.body().trim();
+        Movie createdMovie = gson.fromJson(body, Movie.class);
+        assertEquals(movie.getTitle(), createdMovie.getTitle());
+        assertEquals(movie.getYear(), createdMovie.getYear());
+        assertTrue(createdMovie.getId() > 0);
     }
 }

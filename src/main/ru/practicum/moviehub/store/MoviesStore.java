@@ -15,4 +15,14 @@ public class MoviesStore {
     public List<Movie> getAll() {
         return List.copyOf(movies.values());
     }
+    public Movie add(String title, int year){
+        Movie movie = new Movie(nextId++, title, year);
+        movies.put(movie.getId(), movie);
+        return movie;
+    }
+
+    public void clear(){
+        movies.clear();
+        nextId = 1;
+    }
 }
