@@ -8,15 +8,16 @@ import org.junit.jupiter.api.Test;
 import ru.practicum.moviehub.model.Movie;
 import ru.practicum.moviehub.store.MoviesStore;
 
+import java.io.IOException;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.util.List;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.*;
 
 public class MoviesApiTest {
     private static final String BASE = "http://localhost:8080";
@@ -64,8 +65,11 @@ public class MoviesApiTest {
                 "Content-Type должен содержать формат данных и кодировку");
 
         String body = resp.body().trim();
-        assertTrue(body.startsWith("[") && body.endsWith("]"),
-                "Ожидается JSON-массив");
+        Gson gson = new Gson();
+        List<Movie> movies = gson.fromJson(body, new ListOfMoviesTypeToken().getType());
+        assertNotNull(movies);
+        assertTrue(movies.isEmpty(), "Список должен быть пуст");
+
     }
 
     @Test
@@ -98,5 +102,35 @@ public class MoviesApiTest {
         assertEquals(movie.getTitle(), createdMovie.getTitle());
         assertEquals(movie.getYear(), createdMovie.getYear());
         assertTrue(createdMovie.getId() > 0);
+    }
+
+    @Test
+    public void getMovies_whenMoviesExist_returnsMovies() throws IOException, InterruptedException {
+
+        moviesStore.add("Мой друг Иван Лапшин", 1985);
+        moviesStore.add("Зеркало для героя", 1988);
+
+        HttpRequest req = HttpRequest.newBuilder()
+                .uri(URI.create(BASE + "/movies"))
+                .GET()
+                .build();
+
+        HttpResponse<String> resp =
+                client.send(req, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+
+        assertEquals(200, resp.statusCode(), "GET /movies должен вернуть 200");
+
+        String contentTypeHeaderValue =
+                resp.headers().firstValue("Content-Type").orElse("");
+
+        assertEquals("application/json; charset=UTF-8", contentTypeHeaderValue,
+                "Content-Type должен содержать формат данных и кодировку");
+
+        String body = resp.body().trim();
+        Gson gson = new Gson();
+        List<Movie> movies = gson.fromJson(body, new ListOfMoviesTypeToken().getType());
+        assertEquals(2, movies.size(), "В списке должно быть два фильма");
+        assertTrue(movies.contains(new Movie(1, "Мой друг Иван Лапшин", 1985)));
+        assertTrue(movies.contains(new Movie(2, "Зеркало для героя", 1988)));
     }
 }
