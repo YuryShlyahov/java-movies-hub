@@ -470,11 +470,11 @@ public class MoviesApiTest {
     public void postMovies_whenContentTypeIsInvalid_returnsUnsupportedMediaType()
             throws IOException, InterruptedException {
         String json = """
-            {
-                "title": "Интерстеллар",
-                "year": 2014
-            }
-            """;
+                {
+                    "title": "Интерстеллар",
+                    "year": 2014
+                }
+                """;
 
         HttpRequest req = HttpRequest.newBuilder()
                 .uri(URI.create(BASE + "/movies"))
@@ -503,5 +503,37 @@ public class MoviesApiTest {
         assertTrue(moviesStore.getAll().isEmpty());
     }
 
+
+    @Test
+    public void postMovies_whenJsonIsInvalid_returnsBadRequest() throws IOException, InterruptedException {
+        String json = "{\"title\":\"Интерстеллар\",\"year\":";
+
+        HttpRequest req = HttpRequest.newBuilder()
+                .uri(URI.create(BASE + "/movies"))
+                .POST(HttpRequest.BodyPublishers.ofString(json))
+                .header("Content-Type", "application/json; charset=UTF-8")
+                .timeout(Duration.ofSeconds(2))
+                .build();
+
+        HttpResponse<String> resp =
+                client.send(req, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+
+        assertEquals(400, resp.statusCode(), "POST /movies должен вернуть 400");
+
+        String contentTypeHeaderValue =
+                resp.headers().firstValue("Content-Type").orElse("");
+
+        assertEquals("application/json; charset=UTF-8", contentTypeHeaderValue,
+                "Content-Type должен содержать формат данных и кодировку");
+
+        String body = resp.body().trim();
+        ErrorResponse response = gson.fromJson(body, ErrorResponse.class);
+
+        assertNotNull(response);
+        assertEquals("Некорректный JSON", response.getError());
+        assertNull(response.getDetails());
+        assertTrue(moviesStore.getAll().isEmpty());
+
+    }
 }
 

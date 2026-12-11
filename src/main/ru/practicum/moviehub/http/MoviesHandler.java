@@ -1,14 +1,13 @@
 package ru.practicum.moviehub.http;
 
 import com.google.gson.Gson;
-import com.sun.net.httpserver.Headers;
+import com.google.gson.JsonSyntaxException;
 import com.sun.net.httpserver.HttpExchange;
 import ru.practicum.moviehub.api.ErrorResponse;
 import ru.practicum.moviehub.model.Movie;
 import ru.practicum.moviehub.store.MoviesStore;
 
 import java.io.IOException;
-import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -27,8 +26,6 @@ public class MoviesHandler extends BaseHttpHandler {
     @Override
     public void handle(HttpExchange ex) throws IOException {
         String method = ex.getRequestMethod();
-
-
         if (method.equalsIgnoreCase("GET")) {
             handleGet(ex);
         } else if (method.equalsIgnoreCase("POST")) {
@@ -49,7 +46,19 @@ public class MoviesHandler extends BaseHttpHandler {
             return;
         }
         String request = new String(ex.getRequestBody().readAllBytes(), StandardCharsets.UTF_8);
-        Movie requestMovie = gson.fromJson(request, Movie.class);
+        Movie requestMovie;
+        try {
+            requestMovie = gson.fromJson(request, Movie.class);
+
+        } catch (JsonSyntaxException e) {
+
+            sendJson(ex, 400, gson.toJson(new ErrorResponse("Ошибка валидации")));
+            return;
+        }
+        if (requestMovie == null) {
+            sendJson(ex, 400, gson.toJson(new ErrorResponse("Ошибка валидации")));
+            return;
+        }
         List<String> validationErrors = validateMovie(requestMovie);
         if (validationErrors.isEmpty()) {
             Movie createdMovie = moviesStore.add(requestMovie.getTitle(), requestMovie.getYear());
@@ -57,7 +66,6 @@ public class MoviesHandler extends BaseHttpHandler {
         } else {
             sendJson(ex, 422, gson.toJson(new ErrorResponse("Ошибка валидации", validationErrors)));
         }
-
     }
 
     private List<String> validateMovie(Movie movie) {
@@ -77,7 +85,6 @@ public class MoviesHandler extends BaseHttpHandler {
         if (contentType == null) {
             return false;
         }
-
         String mediaType = contentType.split(";", 2)[0].trim();
         return mediaType.equalsIgnoreCase("application/json");
     }
