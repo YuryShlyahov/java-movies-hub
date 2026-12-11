@@ -16,6 +16,7 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.time.LocalDateTime;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -248,4 +249,259 @@ public class MoviesApiTest {
         assertEquals(movie.getYear(), createdMovie.getYear());
         assertTrue(createdMovie.getId() > 0);
     }
+
+    @Test
+    public void postMovies_whenYearIsTooEarly_returnsUnprocessableEntity() throws IOException, InterruptedException {
+        int year = 1887;
+        String json = """
+                {
+                    "title": "Интерстеллар",
+                    "year": %d
+                }
+                """.formatted(year);
+        HttpRequest req = HttpRequest.newBuilder()
+                .uri(URI.create(BASE + "/movies"))
+                .POST(HttpRequest.BodyPublishers.ofString(json))
+                .header("Content-Type", "application/json; charset=UTF-8")
+                .timeout(Duration.ofSeconds(2))
+                .build();
+
+        HttpResponse<String> resp =
+                client.send(req, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+
+        assertEquals(422, resp.statusCode(), "POST /movies должен вернуть 422");
+
+        String contentTypeHeaderValue =
+                resp.headers().firstValue("Content-Type").orElse("");
+
+        assertEquals("application/json; charset=UTF-8", contentTypeHeaderValue,
+                "Content-Type должен содержать формат данных и кодировку");
+
+        String body = resp.body().trim();
+        ErrorResponse response = gson.fromJson(body, ErrorResponse.class);
+        assertEquals("Ошибка валидации", response.getError());
+        assertNotNull(response.getDetails());
+        assertEquals(1, response.getDetails().size());
+
+        assertTrue(response.getDetails().contains("год должен быть между 1888 и %d".formatted(LocalDateTime.now().getYear() + 1)));
+        assertTrue(moviesStore.getAll().isEmpty());
+    }
+
+    @Test
+    public void postMovies_whenYearIsTooLate_returnsUnprocessableEntity() throws IOException, InterruptedException {
+        int year = LocalDateTime.now().getYear() + 2;
+        String json = """
+                {
+                    "title": "Интерстеллар",
+                    "year": %d
+                }
+                """.formatted(year);
+        HttpRequest req = HttpRequest.newBuilder()
+                .uri(URI.create(BASE + "/movies"))
+                .POST(HttpRequest.BodyPublishers.ofString(json))
+                .header("Content-Type", "application/json; charset=UTF-8")
+                .timeout(Duration.ofSeconds(2))
+                .build();
+
+        HttpResponse<String> resp =
+                client.send(req, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+
+        assertEquals(422, resp.statusCode(), "POST /movies должен вернуть 422");
+
+        String contentTypeHeaderValue =
+                resp.headers().firstValue("Content-Type").orElse("");
+
+        assertEquals("application/json; charset=UTF-8", contentTypeHeaderValue,
+                "Content-Type должен содержать формат данных и кодировку");
+
+        String body = resp.body().trim();
+        ErrorResponse response = gson.fromJson(body, ErrorResponse.class);
+        assertEquals("Ошибка валидации", response.getError());
+        assertNotNull(response.getDetails());
+        assertEquals(1, response.getDetails().size());
+        assertTrue(response.getDetails().contains("год должен быть между 1888 и %d".formatted(LocalDateTime.now().getYear() + 1)));
+        assertTrue(moviesStore.getAll().isEmpty());
+    }
+
+    @Test
+    public void postMovies_whenYearIsMinAllowed_returnsCreated() throws IOException, InterruptedException {
+        int year = 1888;
+        String json = """
+                {
+                    "title": "Интерстеллар",
+                    "year": %d
+                }
+                """.formatted(year);
+        Movie movie = gson.fromJson(json, Movie.class);
+        HttpRequest req = HttpRequest.newBuilder()
+                .uri(URI.create(BASE + "/movies"))
+                .POST(HttpRequest.BodyPublishers.ofString(json))
+                .header("Content-Type", "application/json; charset=UTF-8")
+                .timeout(Duration.ofSeconds(2))
+                .build();
+
+        HttpResponse<String> resp =
+                client.send(req, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+
+        assertEquals(201, resp.statusCode(), "POST /movies должен вернуть 201");
+
+        String contentTypeHeaderValue =
+                resp.headers().firstValue("Content-Type").orElse("");
+
+        assertEquals("application/json; charset=UTF-8", contentTypeHeaderValue,
+                "Content-Type должен содержать формат данных и кодировку");
+
+        String body = resp.body().trim();
+        Movie createdMovie = gson.fromJson(body, Movie.class);
+        assertEquals(movie.getTitle(), createdMovie.getTitle());
+        assertEquals(movie.getYear(), createdMovie.getYear());
+        assertTrue(createdMovie.getId() > 0);
+    }
+
+    @Test
+    public void postMovies_whenYearIsMaxAllowed_returnsCreated() throws IOException, InterruptedException {
+        int year = LocalDateTime.now().getYear() + 1;
+        String json = """
+                {
+                    "title": "Интерстеллар",
+                    "year": %d
+                }
+                """.formatted(year);
+        Movie movie = gson.fromJson(json, Movie.class);
+        HttpRequest req = HttpRequest.newBuilder()
+                .uri(URI.create(BASE + "/movies"))
+                .POST(HttpRequest.BodyPublishers.ofString(json))
+                .header("Content-Type", "application/json; charset=UTF-8")
+                .timeout(Duration.ofSeconds(2))
+                .build();
+
+        HttpResponse<String> resp =
+                client.send(req, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+
+        assertEquals(201, resp.statusCode(), "POST /movies должен вернуть 201");
+
+        String contentTypeHeaderValue =
+                resp.headers().firstValue("Content-Type").orElse("");
+
+        assertEquals("application/json; charset=UTF-8", contentTypeHeaderValue,
+                "Content-Type должен содержать формат данных и кодировку");
+
+        String body = resp.body().trim();
+        Movie createdMovie = gson.fromJson(body, Movie.class);
+        assertEquals(movie.getTitle(), createdMovie.getTitle());
+        assertEquals(movie.getYear(), createdMovie.getYear());
+        assertTrue(createdMovie.getId() > 0);
+    }
+
+    @Test
+    public void postMovies_whenMultipleFieldsInvalid_returnsAllErrors() throws IOException, InterruptedException {
+        String longTitle = "O".repeat(101);
+        int year = 1887;
+        String json = """
+                {
+                    "title": "%s",
+                    "year": %d
+                }
+                """.formatted(longTitle, year);
+
+        HttpRequest req = HttpRequest.newBuilder()
+                .uri(URI.create(BASE + "/movies"))
+                .POST(HttpRequest.BodyPublishers.ofString(json))
+                .header("Content-Type", "application/json; charset=UTF-8")
+                .timeout(Duration.ofSeconds(2))
+                .build();
+
+        HttpResponse<String> resp =
+                client.send(req, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+
+        assertEquals(422, resp.statusCode(), "POST /movies должен вернуть 422");
+
+        String contentTypeHeaderValue =
+                resp.headers().firstValue("Content-Type").orElse("");
+
+        assertEquals("application/json; charset=UTF-8", contentTypeHeaderValue,
+                "Content-Type должен содержать формат данных и кодировку");
+
+        String body = resp.body().trim();
+        ErrorResponse response = gson.fromJson(body, ErrorResponse.class);
+        assertEquals("Ошибка валидации", response.getError());
+        assertNotNull(response.getDetails());
+        assertEquals(2, response.getDetails().size());
+        assertTrue(response.getDetails().contains("год должен быть между 1888 и %d".formatted(LocalDateTime.now().getYear() + 1)));
+        assertTrue(response.getDetails().contains("название не должно превышать 100 символов"));
+        assertTrue(moviesStore.getAll().isEmpty());
+    }
+
+    @Test
+    public void postMovies_whenTitleIsMissing_returnsUnprocessableEntity() throws IOException, InterruptedException {
+        String json = """
+                {
+                    "year": 1990
+                }
+                """;
+        HttpRequest req = HttpRequest.newBuilder()
+                .uri(URI.create(BASE + "/movies"))
+                .POST(HttpRequest.BodyPublishers.ofString(json))
+                .header("Content-Type", "application/json; charset=UTF-8")
+                .timeout(Duration.ofSeconds(2))
+                .build();
+
+        HttpResponse<String> resp =
+                client.send(req, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+
+        assertEquals(422, resp.statusCode(), "POST /movies должен вернуть 422");
+
+        String contentTypeHeaderValue =
+                resp.headers().firstValue("Content-Type").orElse("");
+
+        assertEquals("application/json; charset=UTF-8", contentTypeHeaderValue,
+                "Content-Type должен содержать формат данных и кодировку");
+
+        String body = resp.body().trim();
+        ErrorResponse response = gson.fromJson(body, ErrorResponse.class);
+        assertEquals("Ошибка валидации", response.getError());
+        assertNotNull(response.getDetails());
+        assertEquals(1, response.getDetails().size());
+        assertTrue(response.getDetails().contains("название не должно быть пустым"));
+        assertTrue(moviesStore.getAll().isEmpty());
+    }
+
+    @Test
+    public void postMovies_whenContentTypeIsInvalid_returnsUnsupportedMediaType()
+            throws IOException, InterruptedException {
+        String json = """
+            {
+                "title": "Интерстеллар",
+                "year": 2014
+            }
+            """;
+
+        HttpRequest req = HttpRequest.newBuilder()
+                .uri(URI.create(BASE + "/movies"))
+                .POST(HttpRequest.BodyPublishers.ofString(json))
+                .header("Content-Type", "text/plain")
+                .timeout(Duration.ofSeconds(2))
+                .build();
+
+        HttpResponse<String> resp =
+                client.send(req, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+
+        assertEquals(415, resp.statusCode(), "POST /movies должен вернуть 415");
+
+        String contentTypeHeaderValue =
+                resp.headers().firstValue("Content-Type").orElse("");
+
+        assertEquals("application/json; charset=UTF-8", contentTypeHeaderValue,
+                "Content-Type должен содержать формат данных и кодировку");
+
+        String body = resp.body().trim();
+        ErrorResponse response = gson.fromJson(body, ErrorResponse.class);
+
+        assertNotNull(response);
+        assertEquals("Неподдерживаемый тип содержимого", response.getError());
+        assertNull(response.getDetails());
+        assertTrue(moviesStore.getAll().isEmpty());
+    }
+
 }
+

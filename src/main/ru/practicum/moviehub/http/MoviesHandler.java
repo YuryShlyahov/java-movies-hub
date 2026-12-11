@@ -1,13 +1,16 @@
 package ru.practicum.moviehub.http;
 
 import com.google.gson.Gson;
+import com.sun.net.httpserver.Headers;
 import com.sun.net.httpserver.HttpExchange;
 import ru.practicum.moviehub.api.ErrorResponse;
 import ru.practicum.moviehub.model.Movie;
 import ru.practicum.moviehub.store.MoviesStore;
 
 import java.io.IOException;
+import java.net.URI;
 import java.nio.charset.StandardCharsets;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -38,10 +41,17 @@ public class MoviesHandler extends BaseHttpHandler {
     }
 
     private void handlePost(HttpExchange ex) throws IOException {
+        String contentType = ex.getRequestHeaders().getFirst("Content-Type");
+
+        if (!isJsonContentType(contentType)) {
+            ErrorResponse error = new ErrorResponse("Неподдерживаемый тип содержимого");
+            sendJson(ex, 415, gson.toJson(error));
+            return;
+        }
         String request = new String(ex.getRequestBody().readAllBytes(), StandardCharsets.UTF_8);
         Movie requestMovie = gson.fromJson(request, Movie.class);
         List<String> validationErrors = validateMovie(requestMovie);
-        if (validationErrors.isEmpty()){
+        if (validationErrors.isEmpty()) {
             Movie createdMovie = moviesStore.add(requestMovie.getTitle(), requestMovie.getYear());
             sendJson(ex, 201, gson.toJson(createdMovie));
         } else {
@@ -57,6 +67,19 @@ public class MoviesHandler extends BaseHttpHandler {
         } else if (movie.getTitle().length() > 100) {
             validationErrors.add("название не должно превышать 100 символов");
         }
+        if (movie.getYear() < 1888 || movie.getYear() > LocalDateTime.now().getYear() + 1) {
+            validationErrors.add("год должен быть между 1888 и %s".formatted(LocalDateTime.now().getYear() + 1));
+        }
         return validationErrors;
     }
+
+    private boolean isJsonContentType(String contentType) {
+        if (contentType == null) {
+            return false;
+        }
+
+        String mediaType = contentType.split(";", 2)[0].trim();
+        return mediaType.equalsIgnoreCase("application/json");
+    }
+
 }
