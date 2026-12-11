@@ -15,6 +15,9 @@ import java.util.List;
 
 public class MoviesHandler extends BaseHttpHandler {
 
+    private static final int MAX_TITLE_LENGTH = 100;
+    private static final int MIN_YEAR = 1888;
+
     private final MoviesStore moviesStore;
     private final Gson gson;
 
@@ -26,58 +29,165 @@ public class MoviesHandler extends BaseHttpHandler {
     @Override
     public void handle(HttpExchange ex) throws IOException {
         String method = ex.getRequestMethod();
-        if (method.equalsIgnoreCase("GET")) {
-            handleGet(ex);
-        } else if (method.equalsIgnoreCase("POST")) {
-            handlePost(ex);
+        String path = ex.getRequestURI().getPath();
+        String[] parts = path.split("/", -1);
+
+        if (path.equals("/movies")) {
+            if (method.equalsIgnoreCase("GET")) {
+                handleGet(ex);
+            } else if (method.equalsIgnoreCase("POST")) {
+                handlePost(ex);
+            } else {
+                sendMethodNotAllowed(ex, "GET, POST");
+            }
+        } else if (parts.length == 3 && parts[1].equals("movies")) {
+            if (method.equalsIgnoreCase("GET")) {
+                handleGetById(ex, parts[2]);
+            } else if (method.equalsIgnoreCase("DELETE")) {
+                handleDeleteById(ex, parts[2]);
+            } else {
+                sendMethodNotAllowed(ex, "GET, DELETE");
+            }
+        } else {
+            sendError(ex, 404, "Эндпоинт не найден");
         }
     }
 
     private void handleGet(HttpExchange ex) throws IOException {
-        sendJson(ex, 200, gson.toJson(moviesStore.getAll()));
+        String query = ex.getRequestURI().getQuery();
+
+        if (query == null) {
+            sendJson(ex, 200, gson.toJson(moviesStore.getAll()));
+        } else {
+            handleGetByYear(ex, query);
+        }
+    }
+
+    private void handleGetById(HttpExchange ex, String id)
+            throws IOException {
+        int movieId;
+
+        try {
+            movieId = Integer.parseInt(id);
+        } catch (NumberFormatException e) {
+            sendError(ex, 400, "Некорректный ID");
+            return;
+        }
+
+        Movie movie = moviesStore.getById(movieId);
+
+        if (movie == null) {
+            sendError(ex, 404, "Фильм не найден");
+            return;
+        }
+
+        sendJson(ex, 200, gson.toJson(movie));
+    }
+
+    private void handleGetByYear(HttpExchange ex, String query)
+            throws IOException {
+        String[] parts = query.split("=", -1);
+
+        if (parts.length != 2 || !parts[0].equals("year")) {
+            sendError(ex, 400, "Некорректный параметр запроса — 'year'");
+            return;
+        }
+
+        int year;
+
+        try {
+            year = Integer.parseInt(parts[1]);
+        } catch (NumberFormatException e) {
+            sendError(ex, 400, "Некорректный параметр запроса — 'year'");
+            return;
+        }
+
+        sendJson(ex, 200, gson.toJson(moviesStore.getByYear(year)));
+    }
+
+    private void handleDeleteById(HttpExchange ex, String id)
+            throws IOException {
+        int movieId;
+
+        try {
+            movieId = Integer.parseInt(id);
+        } catch (NumberFormatException e) {
+            sendError(ex, 400, "Некорректный ID");
+            return;
+        }
+
+        boolean isDeleted = moviesStore.deleteById(movieId);
+
+        if (isDeleted) {
+            sendNoContent(ex);
+        } else {
+            sendError(ex, 404, "Фильм не найден");
+        }
     }
 
     private void handlePost(HttpExchange ex) throws IOException {
         String contentType = ex.getRequestHeaders().getFirst("Content-Type");
 
         if (!isJsonContentType(contentType)) {
-            ErrorResponse error = new ErrorResponse("Неподдерживаемый тип содержимого");
-            sendJson(ex, 415, gson.toJson(error));
+            sendError(ex, 415, "Неподдерживаемый тип содержимого");
             return;
         }
-        String request = new String(ex.getRequestBody().readAllBytes(), StandardCharsets.UTF_8);
+
+        String request = new String(
+                ex.getRequestBody().readAllBytes(),
+                StandardCharsets.UTF_8
+        );
+
         Movie requestMovie;
+
         try {
             requestMovie = gson.fromJson(request, Movie.class);
-
         } catch (JsonSyntaxException e) {
+            sendError(ex, 400, "Некорректный JSON");
+            return;
+        }
 
-            sendJson(ex, 400, gson.toJson(new ErrorResponse("Ошибка валидации")));
-            return;
-        }
         if (requestMovie == null) {
-            sendJson(ex, 400, gson.toJson(new ErrorResponse("Ошибка валидации")));
+            sendError(ex, 400, "Некорректный JSON");
             return;
         }
+
         List<String> validationErrors = validateMovie(requestMovie);
+
         if (validationErrors.isEmpty()) {
-            Movie createdMovie = moviesStore.add(requestMovie.getTitle(), requestMovie.getYear());
+            Movie createdMovie = moviesStore.add(
+                    requestMovie.getTitle(),
+                    requestMovie.getYear()
+            );
+
             sendJson(ex, 201, gson.toJson(createdMovie));
         } else {
-            sendJson(ex, 422, gson.toJson(new ErrorResponse("Ошибка валидации", validationErrors)));
+            sendJson(ex, 422, gson.toJson(
+                    new ErrorResponse("Ошибка валидации", validationErrors)
+            ));
         }
     }
 
     private List<String> validateMovie(Movie movie) {
         List<String> validationErrors = new ArrayList<>();
+        int maxYear = LocalDateTime.now().getYear() + 1;
+
         if (movie.getTitle() == null || movie.getTitle().isBlank()) {
             validationErrors.add("название не должно быть пустым");
-        } else if (movie.getTitle().length() > 100) {
-            validationErrors.add("название не должно превышать 100 символов");
+        } else if (movie.getTitle().length() > MAX_TITLE_LENGTH) {
+            validationErrors.add(
+                    "название не должно превышать %d символов"
+                            .formatted(MAX_TITLE_LENGTH)
+            );
         }
-        if (movie.getYear() < 1888 || movie.getYear() > LocalDateTime.now().getYear() + 1) {
-            validationErrors.add("год должен быть между 1888 и %s".formatted(LocalDateTime.now().getYear() + 1));
+
+        if (movie.getYear() < MIN_YEAR || movie.getYear() > maxYear) {
+            validationErrors.add(
+                    "год должен быть между %d и %d"
+                            .formatted(MIN_YEAR, maxYear)
+            );
         }
+
         return validationErrors;
     }
 
@@ -85,8 +195,19 @@ public class MoviesHandler extends BaseHttpHandler {
         if (contentType == null) {
             return false;
         }
+
         String mediaType = contentType.split(";", 2)[0].trim();
         return mediaType.equalsIgnoreCase("application/json");
     }
 
+    private void sendError(HttpExchange ex, int status, String message)
+            throws IOException {
+        sendJson(ex, status, gson.toJson(new ErrorResponse(message)));
+    }
+
+    private void sendMethodNotAllowed(HttpExchange ex, String allowedMethods)
+            throws IOException {
+        ex.getResponseHeaders().set("Allow", allowedMethods);
+        sendError(ex, 405, "Метод не поддерживается");
+    }
 }

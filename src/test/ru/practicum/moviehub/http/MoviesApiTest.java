@@ -535,5 +535,354 @@ public class MoviesApiTest {
         assertTrue(moviesStore.getAll().isEmpty());
 
     }
+
+    @Test
+    public void postMovies_whenBodyIsEmpty_returnsBadRequest() throws IOException, InterruptedException {
+        String json = "";
+
+        HttpRequest req = HttpRequest.newBuilder()
+                .uri(URI.create(BASE + "/movies"))
+                .POST(HttpRequest.BodyPublishers.ofString(json))
+                .header("Content-Type", "application/json; charset=UTF-8")
+                .timeout(Duration.ofSeconds(2))
+                .build();
+
+        HttpResponse<String> resp =
+                client.send(req, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+
+        assertEquals(400, resp.statusCode(), "POST /movies должен вернуть 400");
+
+        String contentTypeHeaderValue =
+                resp.headers().firstValue("Content-Type").orElse("");
+
+        assertEquals("application/json; charset=UTF-8", contentTypeHeaderValue,
+                "Content-Type должен содержать формат данных и кодировку");
+
+        String body = resp.body().trim();
+        ErrorResponse response = gson.fromJson(body, ErrorResponse.class);
+
+        assertNotNull(response);
+        assertEquals("Некорректный JSON", response.getError());
+        assertNull(response.getDetails());
+        assertTrue(moviesStore.getAll().isEmpty());
+
+    }
+
+    @Test
+    public void postMovies_whenJsonIsNull_returnsBadRequest() throws IOException, InterruptedException {
+        String json = "null";
+
+        HttpRequest req = HttpRequest.newBuilder()
+                .uri(URI.create(BASE + "/movies"))
+                .POST(HttpRequest.BodyPublishers.ofString(json))
+                .header("Content-Type", "application/json; charset=UTF-8")
+                .timeout(Duration.ofSeconds(2))
+                .build();
+
+        HttpResponse<String> resp =
+                client.send(req, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+
+        assertEquals(400, resp.statusCode(), "POST /movies должен вернуть 400");
+
+        String contentTypeHeaderValue =
+                resp.headers().firstValue("Content-Type").orElse("");
+
+        assertEquals("application/json; charset=UTF-8", contentTypeHeaderValue,
+                "Content-Type должен содержать формат данных и кодировку");
+
+        String body = resp.body().trim();
+        ErrorResponse response = gson.fromJson(body, ErrorResponse.class);
+
+        assertNotNull(response);
+        assertEquals("Некорректный JSON", response.getError());
+        assertNull(response.getDetails());
+        assertTrue(moviesStore.getAll().isEmpty());
+
+    }
+
+
+    @Test
+    public void getMovieById_whenMovieExists_returnsMovie() throws IOException, InterruptedException {
+        Movie movie = moviesStore.add("Мой друг Иван Лапшин", 1985);
+        HttpRequest req = HttpRequest.newBuilder()
+                .uri(URI.create(BASE + "/movies/" + movie.getId()))
+                .GET()
+                .timeout(Duration.ofSeconds(2))
+                .build();
+
+        HttpResponse<String> resp =
+                client.send(req, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+
+        assertEquals(200, resp.statusCode(), "GET /movies должен вернуть 200");
+
+        String contentTypeHeaderValue =
+                resp.headers().firstValue("Content-Type").orElse("");
+
+        assertEquals("application/json; charset=UTF-8", contentTypeHeaderValue,
+                "Content-Type должен содержать формат данных и кодировку");
+
+        String body = resp.body().trim();
+
+        Movie createdMovie = gson.fromJson(body, Movie.class);
+        assertNotNull(createdMovie);
+        assertEquals(movie.getId(), createdMovie.getId());
+        assertEquals(movie.getTitle(), createdMovie.getTitle());
+        assertEquals(movie.getYear(), createdMovie.getYear());
+    }
+
+    @Test
+    public void getMovieById_whenMovieNotFound_returnsNotFound() throws IOException, InterruptedException {
+        HttpRequest req = HttpRequest.newBuilder()
+                .uri(URI.create(BASE + "/movies/999"))
+                .GET()
+                .timeout(Duration.ofSeconds(2))
+                .build();
+
+        HttpResponse<String> resp =
+                client.send(req, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+
+        assertEquals(404, resp.statusCode(), "GET /movies должен вернуть 404");
+
+        String contentTypeHeaderValue =
+                resp.headers().firstValue("Content-Type").orElse("");
+
+        assertEquals("application/json; charset=UTF-8", contentTypeHeaderValue,
+                "Content-Type должен содержать формат данных и кодировку");
+
+        String body = resp.body().trim();
+        ErrorResponse response = gson.fromJson(body, ErrorResponse.class);
+
+        assertNotNull(response);
+        assertEquals("Фильм не найден", response.getError());
+        assertNull(response.getDetails());
+        assertTrue(moviesStore.getAll().isEmpty());
+    }
+
+    @Test
+    public void getMovieById_whenIdIsInvalid_returnsBadRequest() throws IOException, InterruptedException {
+        HttpRequest req = HttpRequest.newBuilder()
+                .uri(URI.create(BASE + "/movies/aaa"))
+                .GET()
+                .timeout(Duration.ofSeconds(2))
+                .build();
+
+        HttpResponse<String> resp =
+                client.send(req, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+
+        assertEquals(400, resp.statusCode(), "GET /movies должен вернуть 400");
+
+        String contentTypeHeaderValue =
+                resp.headers().firstValue("Content-Type").orElse("");
+
+        assertEquals("application/json; charset=UTF-8", contentTypeHeaderValue,
+                "Content-Type должен содержать формат данных и кодировку");
+
+        String body = resp.body().trim();
+        ErrorResponse response = gson.fromJson(body, ErrorResponse.class);
+
+        assertNotNull(response);
+        assertEquals("Некорректный ID", response.getError());
+        assertNull(response.getDetails());
+        assertTrue(moviesStore.getAll().isEmpty());
+    }
+
+    @Test
+    public void deleteMovieById_whenMovieExists_returnsNoContent() throws IOException, InterruptedException {
+        Movie first = moviesStore.add("Мой друг Иван Лапшин", 1985);
+        Movie second = moviesStore.add("Зеркало для героя", 1988);
+        HttpRequest req = HttpRequest.newBuilder()
+                .uri(URI.create(BASE + "/movies/" + first.getId()))
+                .DELETE()
+                .timeout(Duration.ofSeconds(2))
+                .build();
+
+        HttpResponse<String> resp =
+                client.send(req, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+
+        assertEquals(204, resp.statusCode(), "DELETE /movies должен вернуть 204");
+
+        String contentTypeHeaderValue =
+                resp.headers().firstValue("Content-Type").orElse("");
+
+        assertEquals("application/json; charset=UTF-8", contentTypeHeaderValue,
+                "Content-Type должен содержать формат данных и кодировку");
+
+        String body = resp.body().trim();
+        assertTrue(body.isEmpty());
+        assertNotEquals(first, moviesStore.getById(first.getId()));
+        assertNull(moviesStore.getById(first.getId()));
+        assertEquals(second, moviesStore.getById(second.getId()));
+        assertEquals(1, moviesStore.getAll().size());
+    }
+
+    @Test
+    public void deleteMovieById_whenMovieNotFound_returnsNotFound() throws IOException, InterruptedException {
+        HttpRequest req = HttpRequest.newBuilder()
+                .uri(URI.create(BASE + "/movies/999"))
+                .DELETE()
+                .timeout(Duration.ofSeconds(2))
+                .build();
+
+        HttpResponse<String> resp =
+                client.send(req, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+
+        assertEquals(404, resp.statusCode(), "DELETE /movies должен вернуть 404");
+
+        String contentTypeHeaderValue =
+                resp.headers().firstValue("Content-Type").orElse("");
+
+        assertEquals("application/json; charset=UTF-8", contentTypeHeaderValue,
+                "Content-Type должен содержать формат данных и кодировку");
+
+        String body = resp.body().trim();
+        ErrorResponse response = gson.fromJson(body, ErrorResponse.class);
+
+        assertNotNull(response);
+        assertEquals("Фильм не найден", response.getError());
+        assertNull(response.getDetails());
+        assertTrue(moviesStore.getAll().isEmpty());
+    }
+
+    @Test
+    public void deleteMovieById_whenIdIsInvalid_returnsBadRequest() throws IOException, InterruptedException {
+        HttpRequest req = HttpRequest.newBuilder()
+                .uri(URI.create(BASE + "/movies/aaa"))
+                .DELETE()
+                .timeout(Duration.ofSeconds(2))
+                .build();
+
+        HttpResponse<String> resp =
+                client.send(req, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+
+        assertEquals(400, resp.statusCode(), "DELETE /movies должен вернуть 400");
+
+        String contentTypeHeaderValue =
+                resp.headers().firstValue("Content-Type").orElse("");
+
+        assertEquals("application/json; charset=UTF-8", contentTypeHeaderValue,
+                "Content-Type должен содержать формат данных и кодировку");
+
+        String body = resp.body().trim();
+        ErrorResponse response = gson.fromJson(body, ErrorResponse.class);
+
+        assertNotNull(response);
+        assertEquals("Некорректный ID", response.getError());
+        assertNull(response.getDetails());
+        assertTrue(moviesStore.getAll().isEmpty());
+    }
+
+    @Test
+    public void getMovies_whenYearMatches_returnsFilteredMovies() throws IOException, InterruptedException {
+        Movie first = moviesStore.add("Матрица", 1999);
+        Movie second = moviesStore.add("Криминальное чтиво", 1994);
+        Movie third = moviesStore.add("Форрест Гамп", 1994);
+
+        HttpRequest req = HttpRequest.newBuilder()
+                .uri(URI.create(BASE + "/movies?year=1994"))
+                .GET()
+                .timeout(Duration.ofSeconds(2))
+                .build();
+
+        HttpResponse<String> resp =
+                client.send(req, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+
+        assertEquals(200, resp.statusCode(), "GET /movies должен вернуть 200");
+
+        String contentTypeHeaderValue =
+                resp.headers().firstValue("Content-Type").orElse("");
+
+        assertEquals("application/json; charset=UTF-8", contentTypeHeaderValue,
+                "Content-Type должен содержать формат данных и кодировку");
+
+        String body = resp.body().trim();
+
+        List<Movie> movies = gson.fromJson(body, new ListOfMoviesTypeToken().getType());
+        assertNotNull(movies);
+        assertEquals(2, movies.size(), "В списке должно быть два фильма");
+        assertFalse(movies.stream().anyMatch(movie -> movie.getId() == first.getId() && movie.getTitle().equals(first.getTitle()) && movie.getYear() == first.getYear()));
+        assertTrue(movies.stream().anyMatch(movie -> movie.getId() == second.getId() && movie.getTitle().equals(second.getTitle()) && movie.getYear() == second.getYear()));
+        assertTrue(movies.stream().anyMatch(movie -> movie.getId() == third.getId() && movie.getTitle().equals(third.getTitle()) && movie.getYear() == third.getYear()));
+    }
+
+    @Test
+    public void getMovies_whenYearDoesNotMatch_returnsEmptyArray() throws IOException, InterruptedException {
+        Movie first = moviesStore.add("Матрица", 1999);
+        Movie second = moviesStore.add("Криминальное чтиво", 1994);
+        Movie third = moviesStore.add("Форрест Гамп", 1994);
+
+        HttpRequest req = HttpRequest.newBuilder()
+                .uri(URI.create(BASE + "/movies?year=1991"))
+                .GET()
+                .timeout(Duration.ofSeconds(2))
+                .build();
+
+        HttpResponse<String> resp =
+                client.send(req, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+
+        assertEquals(200, resp.statusCode(), "GET /movies должен вернуть 200");
+
+        String contentTypeHeaderValue =
+                resp.headers().firstValue("Content-Type").orElse("");
+
+        assertEquals("application/json; charset=UTF-8", contentTypeHeaderValue,
+                "Content-Type должен содержать формат данных и кодировку");
+
+        String body = resp.body().trim();
+
+        List<Movie> movies = gson.fromJson(body, new ListOfMoviesTypeToken().getType());
+        assertNotNull(movies);
+        assertTrue(movies.isEmpty(), "Список должен быть пуст");
+    }
+
+
+    @Test
+    public void getMovies_whenYearIsInvalid_returnsBadRequest() throws IOException, InterruptedException {
+        HttpRequest req = HttpRequest.newBuilder()
+                .uri(URI.create(BASE + "/movies?year=aaa"))
+                .GET()
+                .timeout(Duration.ofSeconds(2))
+                .build();
+        HttpResponse<String> resp =
+                client.send(req, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+        String contentTypeHeaderValue =
+                resp.headers().firstValue("Content-Type").orElse("");
+        assertEquals(400, resp.statusCode(), "GET /movies должен вернуть 400");
+        assertEquals("application/json; charset=UTF-8", contentTypeHeaderValue,
+                "Content-Type должен содержать формат данных и кодировку");
+
+        String body = resp.body().trim();
+        ErrorResponse response = gson.fromJson(body, ErrorResponse.class);
+
+        assertNotNull(response);
+        assertEquals("Некорректный параметр запроса — 'year'", response.getError());
+        assertNull(response.getDetails());
+
+    }
+
+
+    @Test
+    public void unsupportedMethod_returnsMethodNotAllowed() throws IOException, InterruptedException {
+        HttpRequest req = HttpRequest.newBuilder()
+                .uri(URI.create(BASE + "/movies"))
+                .PUT(HttpRequest.BodyPublishers.noBody())
+                .timeout(Duration.ofSeconds(2))
+                .build();
+
+        HttpResponse<String> resp =
+                client.send(req, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+        String contentTypeHeaderValue =
+                resp.headers().firstValue("Content-Type").orElse("");
+        assertEquals(405, resp.statusCode(), "PUT /movies должен вернуть 405");
+        assertEquals("application/json; charset=UTF-8", contentTypeHeaderValue,
+                "Content-Type должен содержать формат данных и кодировку");
+
+        String body = resp.body().trim();
+        ErrorResponse response = gson.fromJson(body, ErrorResponse.class);
+
+        assertNotNull(response);
+        assertEquals("Метод не поддерживается", response.getError());
+        assertNull(response.getDetails());
+        assertTrue(moviesStore.getAll().isEmpty(), "Список должен быть пуст");
+    }
 }
 
