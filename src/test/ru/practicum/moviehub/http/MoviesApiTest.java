@@ -142,13 +142,8 @@ public class MoviesApiTest {
 
     @Test
     public void postMovies_whenTitleIsEmpty_returnsUnprocessableEntity() throws IOException, InterruptedException {
-        String json = """
-                {
-                    "title": "",
-                    "year": 2014
-                }
-                """;
 
+        String json = "{\"title\":\"\",\"year\":2014}";
 
         HttpRequest req = HttpRequest.newBuilder()
                 .uri(URI.create(BASE + "/movies"))
@@ -180,12 +175,8 @@ public class MoviesApiTest {
     @Test
     public void postMovies_whenTitleIsTooLong_returnsUnprocessableEntity() throws IOException, InterruptedException {
         String longTitle = "O".repeat(101);
-        String json = """
-                {
-                    "title": "%s",
-                    "year": 2014
-                }
-                """.formatted(longTitle);
+        String json = "{\"title\":\"%s\",\"year\":2014}"
+                .formatted(longTitle);
 
         HttpRequest req = HttpRequest.newBuilder()
                 .uri(URI.create(BASE + "/movies"))
@@ -218,12 +209,9 @@ public class MoviesApiTest {
     public void postMovies_whenTitleHasMaxLength_returnsCreated() throws IOException, InterruptedException {
         String longTitle = "O".repeat(100);
 
-        String json = """
-                {
-                    "title": "%s",
-                    "year": 2014
-                }
-                """.formatted(longTitle);
+        String json = "{\"title\":\"%s\",\"year\":2014}"
+                .formatted(longTitle);
+
         Movie movie = gson.fromJson(json, Movie.class);
         HttpRequest req = HttpRequest.newBuilder()
                 .uri(URI.create(BASE + "/movies"))
@@ -253,12 +241,10 @@ public class MoviesApiTest {
     @Test
     public void postMovies_whenYearIsTooEarly_returnsUnprocessableEntity() throws IOException, InterruptedException {
         int year = 1887;
-        String json = """
-                {
-                    "title": "Интерстеллар",
-                    "year": %d
-                }
-                """.formatted(year);
+        String json = "{\"title\":\"Интерстеллар\",\"year\":%d}"
+                .formatted(year);
+
+
         HttpRequest req = HttpRequest.newBuilder()
                 .uri(URI.create(BASE + "/movies"))
                 .POST(HttpRequest.BodyPublishers.ofString(json))
@@ -290,12 +276,9 @@ public class MoviesApiTest {
     @Test
     public void postMovies_whenYearIsTooLate_returnsUnprocessableEntity() throws IOException, InterruptedException {
         int year = LocalDateTime.now().getYear() + 2;
-        String json = """
-                {
-                    "title": "Интерстеллар",
-                    "year": %d
-                }
-                """.formatted(year);
+        String json = "{\"title\":\"Интерстеллар\",\"year\":%d}"
+                .formatted(year);
+
         HttpRequest req = HttpRequest.newBuilder()
                 .uri(URI.create(BASE + "/movies"))
                 .POST(HttpRequest.BodyPublishers.ofString(json))
@@ -326,12 +309,8 @@ public class MoviesApiTest {
     @Test
     public void postMovies_whenYearIsMinAllowed_returnsCreated() throws IOException, InterruptedException {
         int year = 1888;
-        String json = """
-                {
-                    "title": "Интерстеллар",
-                    "year": %d
-                }
-                """.formatted(year);
+        String json = "{\"title\":\"Интерстеллар\",\"year\":%d}"
+                .formatted(year);
         Movie movie = gson.fromJson(json, Movie.class);
         HttpRequest req = HttpRequest.newBuilder()
                 .uri(URI.create(BASE + "/movies"))
@@ -361,12 +340,8 @@ public class MoviesApiTest {
     @Test
     public void postMovies_whenYearIsMaxAllowed_returnsCreated() throws IOException, InterruptedException {
         int year = LocalDateTime.now().getYear() + 1;
-        String json = """
-                {
-                    "title": "Интерстеллар",
-                    "year": %d
-                }
-                """.formatted(year);
+        String json = "{\"title\":\"Интерстеллар\",\"year\":%d}"
+                .formatted(year);
         Movie movie = gson.fromJson(json, Movie.class);
         HttpRequest req = HttpRequest.newBuilder()
                 .uri(URI.create(BASE + "/movies"))
@@ -397,12 +372,8 @@ public class MoviesApiTest {
     public void postMovies_whenMultipleFieldsInvalid_returnsAllErrors() throws IOException, InterruptedException {
         String longTitle = "O".repeat(101);
         int year = 1887;
-        String json = """
-                {
-                    "title": "%s",
-                    "year": %d
-                }
-                """.formatted(longTitle, year);
+        String json = "{\"title\":\"%s\",\"year\":%d}"
+                .formatted(longTitle, year);
 
         HttpRequest req = HttpRequest.newBuilder()
                 .uri(URI.create(BASE + "/movies"))
@@ -434,11 +405,7 @@ public class MoviesApiTest {
 
     @Test
     public void postMovies_whenTitleIsMissing_returnsUnprocessableEntity() throws IOException, InterruptedException {
-        String json = """
-                {
-                    "year": 1990
-                }
-                """;
+        String json = "{\"year\":1990}";
         HttpRequest req = HttpRequest.newBuilder()
                 .uri(URI.create(BASE + "/movies"))
                 .POST(HttpRequest.BodyPublishers.ofString(json))
@@ -469,12 +436,7 @@ public class MoviesApiTest {
     @Test
     public void postMovies_whenContentTypeIsInvalid_returnsUnsupportedMediaType()
             throws IOException, InterruptedException {
-        String json = """
-                {
-                    "title": "Интерстеллар",
-                    "year": 2014
-                }
-                """;
+        String json = "{\"title\":\"Интерстеллар\",\"year\":2014}";
 
         HttpRequest req = HttpRequest.newBuilder()
                 .uri(URI.create(BASE + "/movies"))
